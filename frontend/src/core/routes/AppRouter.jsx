@@ -240,7 +240,7 @@ const AppRouter = () => {
                         { path: 'payment-status', element: <PaymentStatusPage /> },
                         { path: 'profile', element: <ProtectedRoute><ProfilePage /></ProtectedRoute> },
                         { path: 'profile/edit', element: <ProtectedRoute><EditProfilePage /></ProtectedRoute> },
-                        { path: 'delete-account', element: <ProtectedRoute><DeleteAccountPage /></ProtectedRoute> },
+                        { path: 'delete-account', element: <DeleteAccountPage /> },
                         { path: 'wallet', element: <ProtectedRoute><WalletPage /></ProtectedRoute> },
                         { path: 'notifications', element: <ProtectedRoute><NotificationsPage /></ProtectedRoute> },
                         { path: 'search', element: <SearchPage /> },
