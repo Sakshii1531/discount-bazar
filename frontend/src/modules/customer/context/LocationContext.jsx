@@ -381,6 +381,34 @@ export const LocationProvider = ({ children }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Whether any store delivers to the current location: null while unknown,
+  // then true/false. Customers can browse either way; ordering needs true.
+  const [isServiceable, setIsServiceable] = useState(null);
+  const serviceLat = Number(currentLocation?.latitude);
+  const serviceLng = Number(currentLocation?.longitude);
+  useEffect(() => {
+    if (!Number.isFinite(serviceLat) || !Number.isFinite(serviceLng)) {
+      setIsServiceable(null);
+      return undefined;
+    }
+    let cancelled = false;
+    setIsServiceable(null);
+    customerApi
+      .checkLocationServiceability(serviceLat, serviceLng)
+      .then((res) => {
+        if (cancelled) return;
+        const data = res?.data?.result ?? res?.data?.data ?? res?.data;
+        setIsServiceable(data?.serviceable === true);
+      })
+      .catch(() => {
+        // Unknown — don't block; checkout still re-checks the address.
+        if (!cancelled) setIsServiceable(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [serviceLat, serviceLng]);
+
   const locationValue = useMemo(() => ({
     currentLocation,
     savedAddresses,
@@ -390,9 +418,10 @@ export const LocationProvider = ({ children }) => {
     isFetchingLocation,
     locationError,
     isLocationResolved: isRealLocationName(currentLocation?.name),
+    isServiceable,
     refreshLocation: fetchAndCacheLocation,
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [currentLocation, savedAddresses, isFetchingLocation, locationError, refreshAddresses]);
+  }), [currentLocation, savedAddresses, isFetchingLocation, locationError, refreshAddresses, isServiceable]);
 
   return (
     <LocationContext.Provider value={locationValue}>
@@ -407,6 +436,7 @@ const defaultLocationContext = {
   isFetchingLocation: false,
   locationError: null,
   isLocationResolved: false,
+  isServiceable: null,
   updateLocation: () => {},
   requestCurrentLocation: () => {},
   refreshAddresses: async () => [],

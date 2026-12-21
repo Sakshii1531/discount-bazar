@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 import Product from "../models/product.js";
 import Category from "../models/category.js";
 import Brand from "../models/brand.js";
-import { getNearbySellerIdsForCustomer } from "./customerVisibilityService.js";
+import { getBrowsableSellerIdsForCustomer } from "./customerVisibilityService.js";
 import { getCustomerVisibleFilter, normalizeProductModerationFields } from "./productModerationService.js";
 import { enrichCatalogProducts } from "./productRecommendationService.js";
 
@@ -84,7 +84,7 @@ export async function resolveExperienceSectionProducts(sections = [], { lat, lng
   const brandSections = sections.filter((s) => s?.displayType === "brands");
   if (!productSections.length && !brandSections.length) return sections;
 
-  const sellerIds = await getNearbySellerIdsForCustomer(lat, lng);
+  const { sellerIds } = await getBrowsableSellerIdsForCustomer(lat, lng);
   const resolved = new Map();
   await Promise.all(
     productSections.map(async (s) => {

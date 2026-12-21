@@ -16,7 +16,7 @@ async function getAdminIds() {
 }
 import {
   parseCustomerCoordinates,
-  getNearbySellerIdsForCustomer,
+  getBrowsableSellerIdsForCustomer,
 } from "../services/customerVisibilityService.js";
 import {
   enqueueProductIndex,
@@ -588,11 +588,16 @@ export const getProducts = async (req, res) => {
         "lat and lng are required for customer product visibility",
       );
     }
+    // Whether a store delivers to the customer's location; when none does
+    // they still browse every store's catalogue, but cannot order.
+    let serviceable = true;
     if (shouldApplyLocationFilter) {
-      const nearbySellerIds = await getNearbySellerIdsForCustomer(
+      const browsable = await getBrowsableSellerIdsForCustomer(
         coords.lat,
         coords.lng,
       );
+      const nearbySellerIds = browsable.sellerIds;
+      serviceable = browsable.serviceable;
 
       if (!nearbySellerIds.length) {
         return handleResponse(res, 200, "No sellers found in your area", {
@@ -601,6 +606,7 @@ export const getProducts = async (req, res) => {
           limit: 24,
           total: 0,
           totalPages: 1,
+          serviceable,
         });
       }
 
@@ -616,6 +622,7 @@ export const getProducts = async (req, res) => {
           limit: 24,
           total: 0,
           totalPages: 1,
+          serviceable,
         });
       }
 
@@ -751,7 +758,11 @@ export const getProducts = async (req, res) => {
       ? await getOrSet(buildProductListKey(req.query), fetchFn, getTTL("productList"))
       : await fetchFn();
     // Final delivery fee/time are added after the cache so admin/seller changes show at once.
-    const result = { ...cached, items: await decorateProductsWithDelivery(cached?.items || []) };
+    const result = {
+      ...cached,
+      items: await decorateProductsWithDelivery(cached?.items || []),
+      serviceable,
+    };
 
     return handleResponse(res, 200, "Products fetched successfully", result);
   } catch (error) {
@@ -1592,7 +1603,7 @@ export const getProductById = async (req, res) => {
           "lat and lng are required for customer product visibility",
         );
       }
-      const nearbySellerIds = await getNearbySellerIdsForCustomer(
+      const { sellerIds: nearbySellerIds } = await getBrowsableSellerIdsForCustomer(
         coords.lat,
         coords.lng,
       );
@@ -1692,7 +1703,7 @@ export const getProductRecommendations = async (req, res) => {
 
     let sellerIds = null;
     if (enforceRadius || coords.valid) {
-      sellerIds = await getNearbySellerIdsForCustomer(coords.lat, coords.lng);
+      ({ sellerIds } = await getBrowsableSellerIdsForCustomer(coords.lat, coords.lng));
       if (!sellerIds.length) {
         return handleResponse(res, 200, "No sellers found in your area", empty);
       }

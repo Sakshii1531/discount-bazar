@@ -211,6 +211,9 @@ export const customerApi = {
   // Pincode Serviceability
   checkPincodeServiceability: (pincode) =>
     axiosInstance.get("/settings/check-serviceability", { params: { pincode } }),
+  // Whether any store delivers to these coordinates
+  checkLocationServiceability: (lat, lng) =>
+    axiosInstance.get("/settings/check-serviceability", { params: { lat, lng } }),
 
   // Delivery Partner Rating
   getDeliveryRatingEligibility: (orderId) =>

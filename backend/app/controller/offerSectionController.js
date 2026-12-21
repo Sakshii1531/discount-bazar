@@ -4,7 +4,7 @@ import { getOrCreateFinanceSettings } from "../services/finance/financeSettingsS
 import handleResponse from "../utils/helper.js";
 import {
   parseCustomerCoordinates,
-  getNearbySellerIdsForCustomer,
+  getBrowsableSellerIdsForCustomer,
 } from "../services/customerVisibilityService.js";
 import { buildKey, delPattern, getOrSet, getTTL } from "../services/cacheService.js";
 
@@ -35,7 +35,7 @@ export const getPublicOfferSections = async (req, res) => {
     const filteredSections = await getOrSet(
       cacheKey,
       async () => {
-        const nearbySellerIds = await getNearbySellerIdsForCustomer(
+        const { sellerIds: nearbySellerIds } = await getBrowsableSellerIdsForCustomer(
           coords.lat,
           coords.lng,
         );

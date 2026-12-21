@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useMemo, useRef,
 import { customerApi } from "../services/customerApi";
 import { toast } from "sonner";
 import { useAuth } from "@core/context/AuthContext";
+import { useLocation as useDeliveryLocation } from "./LocationContext";
 import { getJSON, setJSON, remove as removeStorage, STORAGE_KEYS } from "@core/utils/storage";
 
 const defaultCartContext = {
@@ -25,6 +26,8 @@ const defaultCartContext = {
 };
 
 const CartContext = createContext(defaultCartContext);
+
+const UNSERVICEABLE_MESSAGE = "Your area is not serviceable";
 
 const loadGuestCart = () => {
   const parsed = getJSON(STORAGE_KEYS.CART, []);
@@ -72,6 +75,8 @@ export const useCart = () => {
 
 export const CartProvider = ({ children }) => {
   const { isAuthenticated } = useAuth();
+  // Outside every store's delivery area customers can browse but not add to cart.
+  const { isServiceable } = useDeliveryLocation();
   const [cart, setCart] = useState(() => loadGuestCart());
 
   const [loading, setLoading] = useState(false);
@@ -270,6 +275,10 @@ export const CartProvider = ({ children }) => {
    *   • Different seller → show conflict dialog, do NOT add
    */
   const addToCart = useCallback(async (product) => {
+    if (isServiceable === false) {
+      toast.error(UNSERVICEABLE_MESSAGE, { id: "area-not-serviceable" });
+      return false;
+    }
     const variantSku = String(product?.variantSku || product?.variantName || "").trim();
     if (isItemOutOfStock(product, variantSku)) {
       return false;
@@ -367,7 +376,7 @@ export const CartProvider = ({ children }) => {
       }
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cart, isAuthenticated]);
+  }, [cart, isAuthenticated, isServiceable]);
 
   /**
    * Called when user clicks "Cancel" on the conflict dialog.
@@ -476,6 +485,10 @@ export const CartProvider = ({ children }) => {
     if (!orderId) {
       return { success: false, message: "Order ID is required" };
     }
+    if (isServiceable === false) {
+      toast.error(UNSERVICEABLE_MESSAGE, { id: "area-not-serviceable" });
+      return { success: false, message: UNSERVICEABLE_MESSAGE };
+    }
 
     try {
       const response = await customerApi.reorderOrder(orderId, {
@@ -510,7 +523,7 @@ export const CartProvider = ({ children }) => {
       throw error;
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fetchCart]);
+  }, [fetchCart, isServiceable]);
 
   const removeFromCart = async (productId, variantSku = "") => {
     const pIdStr = String(productId || "").trim();

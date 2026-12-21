@@ -201,10 +201,14 @@ describe("brand showcase sections", () => {
     expect(section.brands.map((b) => b.name)).toEqual(["Amul"]);
   });
 
-  it("drops the section where none of its brands are available, and still works without a location", async () => {
+  it("shows the same brands outside every delivery area, and still works without a location", async () => {
     await create({ brandIds: [String(amul._id), String(nestle._id)] });
+    // No store serves Delhi, so the customer browses every store's brands.
     const far = await home({ lat: 28.6139, lng: 77.209 });
-    expect(far.find((s) => s.displayType === "brands")).toBeUndefined();
+    const near = await home();
+    const brandNames = (sections) =>
+      (sections.find((s) => s.displayType === "brands")?.brands || []).map((b) => b.name);
+    expect(brandNames(far)).toEqual(brandNames(near));
     const noLocation = await home({});
     // Without a location every active selected brand is shown.
     expect(noLocation[0].brands.map((b) => b.name)).toEqual(["Amul", "Nestle"]);

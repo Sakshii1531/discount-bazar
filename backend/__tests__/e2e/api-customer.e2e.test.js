@@ -144,11 +144,25 @@ describe("customer: catalogue browsing", () => {
     expect(res.body.result.items.map((p) => String(p._id))).toContain(String(product._id));
   });
 
-  it("hides products from sellers outside the delivery radius", async () => {
-    await seedStore();
-    const res = await request(app).get(`/api/products?${FAR}`);
+  it("hides products from sellers outside the delivery radius when a store serves the area", async () => {
+    const { tree, product } = await seedStore();
+    // A Delhi store: does not deliver to the near location.
+    const farSeller = await fx.createSeller({
+      location: { type: "Point", coordinates: [77.209, 28.6139] },
+    });
+    await fx.createProduct(farSeller, tree, { name: "Delhi Only Item" });
+    const res = await request(app).get(`/api/products?${NEAR}`);
     expect(res.status).toBe(200);
-    expect(res.body.result.items).toEqual([]);
+    expect(res.body.result.serviceable).toBe(true);
+    expect(res.body.result.items.map((p) => String(p._id))).toEqual([String(product._id)]);
+  });
+
+  it("lets customers browse every store when no store serves their area", async () => {
+    const { product } = await seedStore();
+    const res = await request(app).get(`/api/products?lat=19.076&lng=72.8777`); // Mumbai: no store
+    expect(res.status).toBe(200);
+    expect(res.body.result.serviceable).toBe(false);
+    expect(res.body.result.items.map((p) => String(p._id))).toContain(String(product._id));
   });
 
   it("hides unapproved, inactive and image-less products", async () => {

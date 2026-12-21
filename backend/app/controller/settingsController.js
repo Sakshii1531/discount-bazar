@@ -10,6 +10,10 @@ import {
   normalizeProductApprovalConfig,
 } from "../services/productModerationService.js";
 import { isMediaUrl } from "../utils/mediaUrl.js";
+import {
+  parseCustomerCoordinates,
+  getNearbySellerIdsForCustomer,
+} from "../services/customerVisibilityService.js";
 
 /** Allowed keys for settings update (strip unknown keys) */
 const ALLOWED_KEYS = [
@@ -324,11 +328,27 @@ export const uploadSettingsImage = async (req, res) => {
 
 /**
  * GET /api/settings/check-serviceability?pincode=XXXXXX
- * Public endpoint to check if delivery is available for a PIN-code.
+ * GET /api/settings/check-serviceability?lat=..&lng=..
+ * Public endpoint to check if delivery is available for a PIN-code, or for
+ * coordinates (some store's service radius covers them).
  */
 export const checkPincodeServiceability = async (req, res) => {
   try {
-    const { pincode } = req.query;
+    const { pincode, lat, lng } = req.query;
+    if (!pincode && (lat !== undefined || lng !== undefined)) {
+      const coords = parseCustomerCoordinates({ lat, lng });
+      if (!coords.valid) {
+        return handleResponse(res, 400, "Valid lat and lng are required");
+      }
+      const nearby = await getNearbySellerIdsForCustomer(coords.lat, coords.lng);
+      const serviceable = nearby.length > 0;
+      return handleResponse(res, 200, serviceable ? "Serviceable" : "Not Serviceable", {
+        serviceable,
+        message: serviceable
+          ? "Great! Delivery is available in your area."
+          : "Your area is not serviceable yet.",
+      });
+    }
     if (!pincode) {
       return handleResponse(res, 400, "PIN-code is required");
     }

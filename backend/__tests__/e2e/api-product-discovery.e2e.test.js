@@ -212,12 +212,19 @@ describe("GET /api/products/:id/recommendations", () => {
     ).toBe(404);
   });
 
-  it("returns empty sections outside the delivery area", async () => {
+  it("still recommends products outside every delivery area, for browsing", async () => {
     const { products } = await seedCatalog();
-    const res = await request(app).get(`/api/products/${products.fortuneMustard._id}/recommendations`).query(nowhere);
-    expect(res.status).toBe(200);
-    expect(res.body.result.similar.items).toEqual([]);
-    expect(res.body.result.alsoBought.items).toEqual([]);
+    const url = `/api/products/${products.fortuneMustard._id}/recommendations`;
+    const [outside, inside] = await Promise.all([
+      request(app).get(url).query(nowhere),
+      request(app).get(url).query(near),
+    ]);
+    expect(outside.status).toBe(200);
+    // Outside every delivery area the customer browses all stores, the far one included;
+    // inside, only the store that delivers there.
+    const ids = (r) => r.body.result.similar.items.map((p) => String(p._id));
+    expect(ids(outside)).toEqual(expect.arrayContaining([...ids(inside), String(products.farMustard._id)]));
+    expect(ids(inside)).not.toContain(String(products.farMustard._id));
   });
 
   it("builds every section from catalogue and delivered-order data", async () => {

@@ -85,6 +85,17 @@ describe("public API", () => {
     expect(typeof res.body.result.serviceable).toBe("boolean");
   });
 
+  it("GET /api/settings/check-serviceability answers for coordinates", async () => {
+    await fx.createSeller();
+    const near = await request(app).get(
+      `/api/settings/check-serviceability?lat=${fx.STORE_LOCATION.lat}&lng=${fx.STORE_LOCATION.lng}`,
+    );
+    expect(near.status).toBe(200);
+    expect(near.body.result.serviceable).toBe(true);
+    const far = await request(app).get("/api/settings/check-serviceability?lat=19.076&lng=72.8777");
+    expect(far.body.result.serviceable).toBe(false);
+  });
+
   it("GET /api/seller/nearby finds sellers around a location", async () => {
     const seller = await fx.createSeller();
     const near = await request(app).get(

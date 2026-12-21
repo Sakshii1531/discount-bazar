@@ -240,7 +240,7 @@ const HomeSkeleton = ({ isFetchingLocation }) => (
 const Home = () => {
   const { scrollY } = useScroll();
   const { isOpen: isProductDetailOpen } = useProductDetail();
-  const { currentLocation, isFetchingLocation, isLocationResolved, refreshLocation } = useLocation();
+  const { currentLocation, isFetchingLocation, isLocationResolved, isServiceable, refreshLocation } = useLocation();
   const navigate = useNavigate();
   const routerLocation = useRouterLocation();
   const cachedHomePageData = getCachedHomePageData(currentLocation);
@@ -508,6 +508,22 @@ const Home = () => {
         </div>
       ) : (
         <>
+          {isServiceable === false && (
+            <div className="mx-3 md:mx-auto md:max-w-[1400px] md:px-6 mt-2 mb-3">
+              <div className="flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
+                <MapPin className="w-5 h-5 shrink-0 text-amber-600" />
+                <p className="flex-1 text-xs md:text-sm font-semibold text-amber-900">
+                  Your area is not serviceable yet. You can browse products, but orders can't be placed to this location.
+                </p>
+                <button
+                  onClick={() => window.dispatchEvent(new Event("open-location-drawer"))}
+                  className="shrink-0 rounded-xl bg-primary px-3 py-2 text-xs font-bold text-primary-foreground active:scale-95"
+                >
+                  Change
+                </button>
+              </div>
+            </div>
+          )}
           <motion.div ref={heroRef} className="block md:hidden will-change-transform" style={isMobile ? { opacity: 1 } : { opacity, scale, pointerEvents }}>
             <div className="relative w-full">
               {heroConfig.banners?.items?.length ? (

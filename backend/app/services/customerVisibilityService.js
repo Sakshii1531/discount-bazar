@@ -62,3 +62,25 @@ export async function getNearbySellerIdsForCustomer(lat, lng) {
 
   return getOrSet(buildNearbySellersKey(lat, lng), fetchFn, getTTL("nearbySellers"));
 }
+
+/** IDs of every active seller, used to let customers browse outside any delivery area. */
+export async function getAllActiveSellerIds() {
+  const fetchFn = async () => {
+    const sellers = await Seller.find({ isActive: true }).select("_id").lean();
+    return sellers.map((seller) => String(seller._id));
+  };
+  return getOrSet(buildKey("sellers", "nearby", "all-active"), fetchFn, getTTL("nearbySellers"));
+}
+
+/**
+ * Sellers whose products a customer at (lat, lng) may browse. When a store
+ * delivers there, only nearby stores are shown and `serviceable` is true.
+ * Otherwise the customer can still browse every active store's catalogue,
+ * with `serviceable: false` — adding to cart and checkout stay blocked
+ * (checkout re-checks each seller's service radius).
+ */
+export async function getBrowsableSellerIdsForCustomer(lat, lng) {
+  const nearby = await getNearbySellerIdsForCustomer(lat, lng);
+  if (nearby.length) return { sellerIds: nearby, serviceable: true };
+  return { sellerIds: await getAllActiveSellerIds(), serviceable: false };
+}
