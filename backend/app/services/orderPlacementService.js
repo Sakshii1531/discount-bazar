@@ -420,6 +420,11 @@ export async function placeOrderAtomic({
     // we still need `user` further down for the legacy direct-debit path,
     // so we fetch both.
     const user = await User.findById(customerId).session(session);
+    if (user && user.isActive === false) {
+      const err = new Error("This account has been deleted");
+      err.statusCode = 401;
+      throw err;
+    }
     if (walletAmount > 0) {
       if (!user) throw new Error("User not found");
       const canonicalBalance = await getCustomerBalance(customerId, { session });

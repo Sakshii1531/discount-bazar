@@ -9,6 +9,11 @@ export const customerApi = {
   completeRegistration: (data) =>
     axiosInstance.post("/customer/complete-registration", data),
   getProfile: () => getWithDedupe("/customer/profile", {}, { ttl: 5000 }), // Short cache for profile
+  deleteAccount: async () => {
+    const res = await axiosInstance.delete("/customer/account");
+    invalidateCache("/customer/profile");
+    return res;
+  },
   updateProfile: async (data) => {
     invalidateCache("/customer/profile");
     const res = await axiosInstance.put("/customer/profile", data);

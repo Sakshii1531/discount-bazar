@@ -131,6 +131,49 @@ describe("customer: profile", () => {
   });
 });
 
+describe("customer: delete account", () => {
+  it("anonymises the account, signs it out and frees the phone number", async () => {
+    const { auth, customer, product } = await seedStore();
+    await request(app).post("/api/cart/add").set("Authorization", auth).send({ productId: String(product._id), quantity: 1 });
+
+    const del = await request(app).delete("/api/customer/account").set("Authorization", auth);
+    expect(del.status).toBe(200);
+
+    const Customer = (await import("../../app/models/customer.js")).default;
+    const stored = await Customer.findById(customer._id).lean();
+    expect(stored.isActive).toBe(false);
+    expect(stored.name).toBe("Deleted User");
+    expect(stored.phone).not.toBe(customer.phone);
+    expect(stored.addresses).toEqual([]);
+
+    const Cart = (await import("../../app/models/cart.js")).default;
+    expect(await Cart.countDocuments({ customerId: customer._id })).toBe(0);
+
+    // The old session no longer works.
+    const profile = await request(app).get("/api/customer/profile").set("Authorization", auth);
+    expect(profile.status).toBe(401);
+    const again = await request(app).delete("/api/customer/account").set("Authorization", auth);
+    expect(again.status).toBe(404);
+
+    // The same number signs up as a brand-new account.
+    await request(app).post("/api/customer/send-login-otp").send({ phone: customer.phone });
+    const verify = await request(app).post("/api/customer/verify-otp").send({ phone: customer.phone, otp: "1234" });
+    expect(verify.status).toBe(200);
+    expect(verify.body.result.isNewUser).toBe(true);
+  });
+
+  it("refuses while an order is still in progress", async () => {
+    const { auth, customer } = await seedStore();
+    const Order = (await import("../../app/models/order.js")).default;
+    await Order.collection.insertOne({ customer: customer._id, status: "out_for_delivery", orderId: "ORD-OPEN-1" });
+
+    const del = await request(app).delete("/api/customer/account").set("Authorization", auth);
+    expect(del.status).toBe(409);
+    const Customer = (await import("../../app/models/customer.js")).default;
+    expect((await Customer.findById(customer._id).lean()).isActive).not.toBe(false);
+  });
+});
+
 describe("customer: catalogue browsing", () => {
   it("requires location for customer product lists", async () => {
     const res = await request(app).get("/api/products");

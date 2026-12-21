@@ -131,6 +131,9 @@ export const getCustomerProfile = async (req, res) => {
         if (!customer) {
             return handleResponse(res, 404, "Customer not found");
         }
+        if (customer.isActive === false) {
+            return handleResponse(res, 401, "This account has been deleted");
+        }
         const obj = customer.toObject ? customer.toObject() : { ...customer };
         if (obj.walletBalance !== undefined && obj.walletBalance !== null) {
             obj.walletBalance = Math.floor(Number(obj.walletBalance || 0));
@@ -168,6 +171,66 @@ export const updateCustomerProfile = async (req, res) => {
         await customer.save();
 
         return handleResponse(res, 200, "Profile updated successfully", customer);
+    } catch (error) {
+        return handleResponse(res, 500, error.message);
+    }
+};
+
+/* ===============================
+   DELETE ACCOUNT
+   Orders, payments and ledger entries must be kept for accounting and tax,
+   so the customer record is anonymised and disabled rather than removed:
+   personal data is wiped, the phone number is released (signing in with it
+   again creates a fresh account) and the cart, wishlist and push tokens go.
+================================ */
+const OPEN_ORDER_STATUSES = ["pending", "confirmed", "packed", "out_for_delivery"];
+
+export const deleteCustomerAccount = async (req, res) => {
+    try {
+        const customer = await Customer.findById(req.user.id);
+        if (!customer || customer.isActive === false) {
+            return handleResponse(res, 404, "Customer not found");
+        }
+
+        const openOrders = await Order.countDocuments({
+            customer: customer._id,
+            status: { $in: OPEN_ORDER_STATUSES },
+        });
+        if (openOrders > 0) {
+            return handleResponse(
+                res,
+                409,
+                "You have orders in progress. Please wait until they are delivered or cancelled before deleting your account.",
+            );
+        }
+
+        // A digits-only placeholder: unique per account, kept as-is by the
+        // phone normaliser, and never a valid number to sign in with.
+        const releasedPhone = `+0${BigInt(`0x${String(customer._id)}`).toString()}`;
+
+        customer.name = "Deleted User";
+        customer.phone = releasedPhone;
+        customer.email = undefined;
+        customer.profileImage = undefined;
+        customer.avatar = undefined;
+        customer.bio = undefined;
+        customer.addresses = [];
+        customer.isActive = false;
+        customer.otpSessionVersion = (customer.otpSessionVersion || 0) + 1;
+        await customer.save();
+
+        const [{ default: Cart }, { default: Wishlist }, { default: PushToken }] = await Promise.all([
+            import("../models/cart.js"),
+            import("../models/wishlist.js"),
+            import("../modules/notifications/token.model.js"),
+        ]);
+        await Promise.all([
+            Cart.deleteMany({ customerId: customer._id }),
+            Wishlist.deleteMany({ customerId: customer._id }),
+            PushToken.deleteMany({ userId: customer._id }),
+        ]);
+
+        return handleResponse(res, 200, "Your account has been deleted");
     } catch (error) {
         return handleResponse(res, 500, error.message);
     }

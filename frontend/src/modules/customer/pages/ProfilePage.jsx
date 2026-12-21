@@ -2,16 +2,44 @@ import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
     User, MapPin, Package, CreditCard, Wallet, ChevronRight,
-    LogOut, ShieldCheck, Heart, HelpCircle, Info, Edit2, ChevronLeft, Bell
+    LogOut, ShieldCheck, Heart, HelpCircle, Info, Edit2, ChevronLeft, Bell, Trash2
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { useAuth } from '@core/context/AuthContext';
 import { useSettings } from '@core/context/SettingsContext';
+import { customerApi } from '../services/customerApi';
+
+const DELETE_CONFIRM_WORD = 'DELETE';
 const ProfilePage = () => {
     const navigate = useNavigate();
     const { user, logout, refreshUser } = useAuth();
     const { settings } = useSettings();
     const appName = settings?.appName || 'App';
     const [showLogoutModal, setShowLogoutModal] = React.useState(false);
+    const [showDeleteModal, setShowDeleteModal] = React.useState(false);
+    const [deleteConfirmText, setDeleteConfirmText] = React.useState('');
+    const [isDeleting, setIsDeleting] = React.useState(false);
+    const walletBalance = Math.floor(Number(user?.walletBalance || 0));
+
+    const closeDeleteModal = () => {
+        if (isDeleting) return;
+        setShowDeleteModal(false);
+        setDeleteConfirmText('');
+    };
+
+    const handleDeleteAccount = async () => {
+        if (deleteConfirmText.trim().toUpperCase() !== DELETE_CONFIRM_WORD || isDeleting) return;
+        setIsDeleting(true);
+        try {
+            await customerApi.deleteAccount();
+            toast.success('Your account has been deleted');
+            setShowDeleteModal(false);
+            logout('customer');
+        } catch (error) {
+            toast.error(error?.response?.data?.message || 'Could not delete your account. Please try again.');
+            setIsDeleting(false);
+        }
+    };
 
     React.useEffect(() => {
         if (typeof refreshUser === 'function') {
@@ -179,6 +207,15 @@ const ProfilePage = () => {
                     Sign out
                 </button>
 
+                {/* Delete Account */}
+                <button
+                    onClick={() => setShowDeleteModal(true)}
+                    className="w-full py-3 rounded-lg border border-red-200 text-red-600 font-semibold bg-red-50 hover:bg-red-100 transition-colors flex items-center justify-center gap-2"
+                >
+                    <Trash2 size={20} />
+                    Delete account
+                </button>
+
                 <div className="text-center pb-8">
                     <p className="text-[12px] text-slate-400 font-medium">Version 2.4.0 - {appName}</p>
                 </div>
@@ -212,6 +249,55 @@ const ProfilePage = () => {
                             className="flex-1 py-3.5 rounded-2xl bg-red-500 text-white font-bold hover:bg-red-600 transition-colors shadow-lg shadow-red-500/30"
                         >
                             Yes, Sign out
+                        </button>
+                    </div>
+                </div>
+            </div>
+        )}
+
+        {/* Delete Account Confirmation Modal */}
+        {showDeleteModal && (
+            <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+                <div className="bg-white w-full max-w-sm rounded-3xl p-6 shadow-2xl relative">
+                    <div className="w-12 h-12 bg-red-50 text-red-500 rounded-2xl flex items-center justify-center mb-4 mx-auto">
+                        <Trash2 size={24} />
+                    </div>
+                    <h3 className="text-xl font-black text-slate-900 text-center mb-2">Delete your account?</h3>
+                    <p className="text-sm font-medium text-slate-500 text-center mb-3">
+                        This is permanent. Your profile, saved addresses, cart and wishlist will be removed and you will be signed out.
+                    </p>
+                    <ul className="text-xs text-slate-500 list-disc pl-5 space-y-1 mb-4">
+                        <li>Order and payment records are kept as required by law, but no longer linked to your details.</li>
+                        {walletBalance > 0 && (
+                            <li className="text-red-600 font-semibold">Your wallet balance of ₹{walletBalance} will be lost.</li>
+                        )}
+                        <li>Accounts with orders still in progress can't be deleted.</li>
+                    </ul>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+                        Type <span className="font-black text-red-600">{DELETE_CONFIRM_WORD}</span> to confirm
+                    </label>
+                    <input
+                        value={deleteConfirmText}
+                        onChange={(e) => setDeleteConfirmText(e.target.value)}
+                        disabled={isDeleting}
+                        autoFocus
+                        className="w-full mb-5 px-4 py-3 rounded-2xl border border-slate-200 text-sm font-semibold focus:outline-none focus:border-red-400"
+                        placeholder={DELETE_CONFIRM_WORD}
+                    />
+                    <div className="flex gap-3">
+                        <button
+                            onClick={closeDeleteModal}
+                            disabled={isDeleting}
+                            className="flex-1 py-3.5 rounded-2xl bg-slate-100 text-slate-700 font-bold hover:bg-slate-200 transition-colors disabled:opacity-60"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            onClick={handleDeleteAccount}
+                            disabled={isDeleting || deleteConfirmText.trim().toUpperCase() !== DELETE_CONFIRM_WORD}
+                            className="flex-1 py-3.5 rounded-2xl bg-red-500 text-white font-bold hover:bg-red-600 transition-colors shadow-lg shadow-red-500/30 disabled:opacity-50 disabled:shadow-none"
+                        >
+                            {isDeleting ? 'Deleting…' : 'Delete'}
                         </button>
                     </div>
                 </div>

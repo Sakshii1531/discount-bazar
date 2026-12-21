@@ -7,6 +7,7 @@ import {
     getCustomerProfile,
     updateCustomerProfile,
     getCustomerTransactions,
+    deleteCustomerAccount,
 } from "../controller/customerAuthController.js";
 import { verifyToken } from "../middleware/authMiddleware.js";
 import {
@@ -28,6 +29,7 @@ router.post("/complete-registration", authRouteRateLimiter, smallAuthPayload, co
 // Profile routes
 router.get("/profile", verifyToken, getCustomerProfile);
 router.put("/profile", verifyToken, updateCustomerProfile);
+router.delete("/account", verifyToken, deleteCustomerAccount);
 
 // Wallet
 router.get("/transactions", verifyToken, getCustomerTransactions);
