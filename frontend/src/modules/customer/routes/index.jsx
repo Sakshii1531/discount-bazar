@@ -19,6 +19,7 @@ import AboutPage from '../pages/AboutPage';
 import RefundPage from '../pages/RefundPage';
 import DeliveryPolicyPage from '../pages/DeliveryPolicyPage';
 import EditProfilePage from '../pages/EditProfilePage';
+import DeleteAccountPage from '../pages/DeleteAccountPage';
 import OrderDetailPage from '../pages/OrderDetailPage';
 import ProductDetailPage from '../pages/ProductDetailPage';
 import CheckoutPage from '../pages/CheckoutPage';
@@ -63,6 +64,7 @@ const CustomerRoutes = () => {
                             <Route path="payment-status" element={<ProtectedRoute><PaymentStatusPage /></ProtectedRoute>} />
                             <Route path="profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
                             <Route path="profile/edit" element={<ProtectedRoute><EditProfilePage /></ProtectedRoute>} />
+                            <Route path="delete-account" element={<ProtectedRoute><DeleteAccountPage /></ProtectedRoute>} />
                         </Routes>
                     </CartAnimationProvider>
                 </CartProvider>
